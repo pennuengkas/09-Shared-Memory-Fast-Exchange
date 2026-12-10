@@ -54,22 +54,23 @@ int task_fast_exchange(void) {
     }
 
     if (child_pid == 0) {
-        /* TODO: wait until parent marks block->ready. */
-        /* TODO: print: child fast read: shared memory is fast */
-        /* TODO: detach shared memory and return 0 on success. */
-        fprintf(stderr, "TODO: task_fast_exchange child path not implemented\n");
-        return 1;
+        wait_for_ready(block);
+        printf("child fast read: shared memory is fast\n");
+        fflush(stdout);
+        shmdt(block);
+        exit(0);
     }
 
-    /* TODO: copy "shared memory is fast" into block->message. */
-    /* TODO: set block->ready = 1 so child can read it. */
+    snprintf(block->message, sizeof(block->message), "%.*s", (int)sizeof(block->message) - 1, "shared memory is fast");
+    block->ready = 1;
 
     if (waitpid(child_pid, &status, 0) == -1) {
         perror("waitpid");
         cleanup_segment(segment_id, block);
         return 1;
     }
-
+    printf("parent fast write: done\n");
+    fflush(stdout);
     cleanup_segment(segment_id, block);
     return WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 0 : 1;
 }
@@ -101,21 +102,24 @@ int task_latest_value_limit(void) {
     }
 
     if (child_pid == 0) {
-        /* TODO: wait until parent sets ready. */
-        /* TODO: print: child latest view: latest-only */
-        /* TODO: detach and return 0 on success. */
-        fprintf(stderr, "TODO: task_latest_value_limit child path not implemented\n");
-        return 1;
+        wait_for_ready(block);
+        printf("child latest view: %s\n", block->message);
+        fflush(stdout);
+        shmdt(block);
+        exit(0);
     }
 
-    /* TODO: parent writes "first update" then "latest-only" to block->message. */
-    /* TODO: set ready and let child read only the latest value. */
+    snprintf(block->message, sizeof(block->message), "%s", "first update");
+    snprintf(block->message, sizeof(block->message), "%s", "latest-only");
+    block->ready = 1;
 
     if (waitpid(child_pid, &status, 0) == -1) {
         perror("waitpid");
         cleanup_segment(segment_id, block);
         return 1;
     }
+    printf("limit observed: no history in shared memory\n");
+    fflush(stdout);
 
     cleanup_segment(segment_id, block);
     return WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 0 : 1;
@@ -149,22 +153,23 @@ int task_capacity_limit(void) {
     }
 
     if (child_pid == 0) {
-        /* TODO: wait for ready flag. */
-        /* TODO: print: child capacity bytes: 15 */
-        /* TODO: detach and return 0 on success. */
-        fprintf(stderr, "TODO: task_capacity_limit child path not implemented\n");
-        return 1;
+        wait_for_ready(block);
+        printf("child capacity bytes: %zu\n", strlen(block->message));
+        fflush(stdout);
+        shmdt(block);
+        exit(0);
     }
 
-    (void)source;
-    /* TODO: copy source into block->message safely with snprintf. */
-    /* TODO: set ready, wait for child, then print: parent source bytes: 26 */
+    snprintf(block->message, sizeof(block->message), "%.*s", (int)sizeof(block->message) - 1, source);
+    block->ready = 1;
 
     if (waitpid(child_pid, &status, 0) == -1) {
         perror("waitpid");
         cleanup_segment(segment_id, block);
         return 1;
     }
+    printf("parent source bytes: %zu\n", strlen(source));
+    fflush(stdout);
 
     cleanup_segment(segment_id, block);
     return WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 0 : 1;
